@@ -123,13 +123,27 @@ class TestTweakARCAndClangCompatibility(unittest.TestCase):
             ("init", "hook_MTKView_init", "orig_MTKView_init"),
             ("didMoveToWindow", "hook_MTKView_didMoveToWindow", "orig_MTKView_didMoveToWindow"),
             ("setPreferredFramesPerSecond:", "hook_MTKView_setPreferredFramesPerSecond", "orig_MTKView_setPreferredFramesPerSecond"),
+            ("setPreferredFrameRateRange:", "hook_MTKView_setPreferredFrameRateRange", "orig_MTKView_setPreferredFrameRateRange"),
+            ("setPreferredFrameRateRange:", "hook_CALayer_setPreferredFrameRateRange", "orig_CALayer_setPreferredFrameRateRange"),
+            ("setWantsExtendedDynamicRangeContent:", "hook_CAMetalLayer_setWantsExtendedDynamicRangeContent", "orig_CAMetalLayer_setWantsExtendedDynamicRangeContent"),
+            ("displayLinkWithTarget:selector:", "hook_CADisplayLink_displayLinkWithTarget_selector", "orig_CADisplayLink_displayLinkWithTarget_selector"),
+            ("setPreferredFramesPerSecond:", "hook_CADisplayLink_setPreferredFramesPerSecond", "orig_CADisplayLink_setPreferredFramesPerSecond"),
+            ("setPreferredFrameRateRange:", "hook_CADisplayLink_setPreferredFrameRateRange", "orig_CADisplayLink_setPreferredFrameRateRange"),
             ("startRunning", "hook_AVCaptureSession_startRunning", "orig_AVCaptureSession_startRunning"),
+            ("commitConfiguration", "hook_AVCaptureSession_commitConfiguration", "orig_AVCaptureSession_commitConfiguration"),
             ("addInput:", "hook_AVCaptureSession_addInput", "orig_AVCaptureSession_addInput"),
             ("addOutput:", "hook_AVCaptureSession_addOutput", "orig_AVCaptureSession_addOutput"),
+            ("setActiveFormat:", "hook_AVCaptureDevice_setActiveFormat", "orig_AVCaptureDevice_setActiveFormat"),
+            ("setActiveVideoMinFrameDuration:", "hook_AVCaptureDevice_setActiveVideoMinFrameDuration", "orig_AVCaptureDevice_setActiveVideoMinFrameDuration"),
+            ("setActiveVideoMaxFrameDuration:", "hook_AVCaptureDevice_setActiveVideoMaxFrameDuration", "orig_AVCaptureDevice_setActiveVideoMaxFrameDuration"),
             ("setSampleBufferDelegate:queue:", "hook_AVCaptureVideoDataOutput_setSampleBufferDelegate_queue", "orig_AVCaptureVideoDataOutput_setSampleBufferDelegate_queue"),
+            ("capturePhotoWithSettings:delegate:", "hook_AVCapturePhotoOutput_capturePhotoWithSettings_delegate", "orig_AVCapturePhotoOutput_capturePhotoWithSettings_delegate"),
+            ("performChangesAndWait:error:", "hook_PHPhotoLibrary_performChangesAndWait_error", "orig_PHPhotoLibrary_performChangesAndWait_error"),
             ("setComputeUnits:", "hook_MLModelConfiguration_setComputeUnits", "orig_MLModelConfiguration_setComputeUnits"),
             ("modelWithContentsOfURL:configuration:error:", "hook_MLModel_modelWithContentsOfURL_configuration_error", "orig_MLModel_modelWithContentsOfURL_configuration_error"),
             ("initWithContentsOfURL:configuration:error:", "hook_MLModel_initWithContentsOfURL_configuration_error", "orig_MLModel_initWithContentsOfURL_configuration_error"),
+            ("loadContentsOfURL:configuration:completionHandler:", "hook_MLModel_loadContentsOfURL_configuration_completionHandler", "orig_MLModel_loadContentsOfURL_configuration_completionHandler"),
+            ("loadModelAsset:configuration:completionHandler:", "hook_MLModel_loadModelAsset_configuration_completionHandler", "orig_MLModel_loadModelAsset_configuration_completionHandler"),
             ("commit", "hook_MTLCommandBuffer_commit", "orig_MTLCommandBuffer_commit"),
             ("makeKeyAndVisible", "hook_UIWindow_makeKeyAndVisible", "orig_UIWindow_makeKeyAndVisible"),
             ("viewDidAppear:", "hook_UIViewController_viewDidAppear", "orig_UIViewController_viewDidAppear"),
@@ -215,11 +229,25 @@ class TestTweakARCAndClangCompatibility(unittest.TestCase):
         self.assertIn("GPUEndTime", self.clean_code, "Missing GPUEndTime command buffer property")
 
     def test_shutter_and_processing_logging_logic(self):
-        """Verify explicit logging for shutter clicks and CoreML compute unit verification."""
-        self.assertIn("SHUTTER CLICKED", self.code, "Missing SHUTTER CLICKED log entry")
-        self.assertIn("hook_shutterButtonRateLimitDuration", self.clean_code, "Missing hook_shutterButtonRateLimitDuration")
+        """Verify safe public capture/save logging and CoreML compute unit verification."""
+        self.assertIn("CAPTURE INITIATED", self.code, "Missing CAPTURE INITIATED log entry")
+        self.assertIn("CAPTURE PROCESSED", self.code, "Missing CAPTURE PROCESSED log entry")
+        self.assertNotIn("SHUTTER CLICKED", self.code, "Misleading startup SHUTTER CLICKED log should be removed")
         self.assertIn("Is cpuOnly used?", self.code, "Missing 'Is cpuOnly used?' logging query")
         self.assertIn("Apple Neural Engine", self.code, "Missing Apple Neural Engine mention in inference log")
+
+    def test_1_2_1_thermal_edr_coreml_and_safety_guards(self):
+        """Verify Indigo 1.2.1 thermal, EDR, CoreML async, and safety guards."""
+        self.assertIn("MLComputeUnitsCPUAndGPU", self.clean_code, "Must handle MLComputeUnitsCPUAndGPU")
+        self.assertIn("normalize_compute_units", self.clean_code, "Missing normalize_compute_units helper")
+        self.assertIn("NSProcessInfoThermalStateDidChangeNotification", self.clean_code, "Missing thermal observer")
+        self.assertIn("get_effective_target_fps", self.clean_code, "Missing adaptive thermal FPS helper")
+        self.assertIn("is_viewfinder_edr_disabled", self.clean_code, "Missing viewfinder EDR suppression helper")
+        self.assertIn("reapply_all_thermal_caps", self.clean_code, "Missing reapply_all_thermal_caps helper")
+        self.assertIn("resolve_clamped_frame_duration", self.clean_code, "Missing resolve_clamped_frame_duration helper")
+        # Ensure zero swizzling of private C++ delegates or abstract MLModel prediction methods
+        for forbidden in ["BNSMainController", "BurstCaptureDelegate", "RepeatingCaptureDelegate", "predictionFromFeatures:", "predictionsFromBatch:"]:
+            self.assertNotIn(forbidden, self.clean_code, f"Unsafe target {forbidden} must not be swizzled")
 
 
 class TestBuildConfiguration(unittest.TestCase):
