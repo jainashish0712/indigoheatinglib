@@ -1,0 +1,27 @@
+# GitHub only runs this from .github/workflows/build-lut.yml. Put it there once; after that every upload makes a release.
+name: Build IndigoLUT dylibs
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          SCRIPT="$(find . -name build-lut-dylibs.sh | head -n 1)"
+          if [ -z "$SCRIPT" ]; then echo "::error::Upload the IndigoLUT folder first"; exit 1; fi
+          bash "$SCRIPT"
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lut-latest
+          name: IndigoLUT dylibs
+          body_path: lut-dist/notes.md
+          files: lut-dist/*.dylib
+          fail_on_unmatched_files: true
+          make_latest: false
